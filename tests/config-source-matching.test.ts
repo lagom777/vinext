@@ -682,6 +682,34 @@ describe("matchRedirect destinations agree with Next.js", () => {
   });
 });
 
+describe("matchRedirect leaves /_next to the framework", () => {
+  // Next.js compiles redirect sources with `restrictedRedirectPaths`:
+  // https://github.com/vercel/next.js/blob/canary/packages/next/src/server/lib/router-utils/filesystem.ts
+  const ctx = requestContextFromRequest(new Request("http://localhost/"));
+  const catchAll = { source: "/:path*", destination: "https://example.com/", permanent: false };
+
+  it.each(["/_next/image", "/_next/static/chunk.js", "/_NEXT/image"])(
+    "does not match %s",
+    (pathname) => {
+      expect(matchRedirect(pathname, [catchAll], ctx)).toBeNull();
+      const inBasePath = { basePath: "/docs", hadBasePath: true };
+      expect(matchRedirect(pathname, [catchAll], ctx, inBasePath)).toBeNull();
+    },
+  );
+
+  it.each(["/", "/next", "/blog/_next"])("still matches %s", (pathname) => {
+    expect(matchRedirect(pathname, [catchAll], ctx)?.destination).toBe("https://example.com/");
+  });
+
+  it("restricts only basePath's own /_next", () => {
+    const outsideBasePath = { basePath: "/docs", hadBasePath: false };
+    expect(
+      matchRedirect("/_next/image", [{ ...catchAll, basePath: false }], ctx, outsideBasePath)
+        ?.destination,
+    ).toBe("https://example.com/");
+  });
+});
+
 describe("matchRedirect locale-static index agrees with the compiled source", () => {
   const ctx = requestContextFromRequest(new Request("http://localhost/"));
 
