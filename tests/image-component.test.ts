@@ -174,6 +174,31 @@ describe("Image SSR rendering", () => {
     expect(html).not.toContain('fetchPriority="high"');
   });
 
+  // Ported from Next.js:
+  // https://github.com/vercel/next.js/blob/canary/test/e2e/next-image-new/app-dir/app-dir.test.ts
+  it.each([
+    { kind: "local", src: "/preload-attributes.png", width: 800, height: 600 },
+    { kind: "unoptimized", src: "/preload-attributes.gif", unoptimized: true, fill: true },
+    { kind: "remote", src: "https://example.com/sized.png", width: 800, height: 600 },
+    { kind: "remote fill", src: "https://example.com/fill.png", fill: true },
+    { kind: "custom loader", src: "/loader.png", fill: true, loader: () => "/loaded.png" },
+  ])("preloads a $kind image with its request attributes", ({ kind: _, ...source }) => {
+    const html = ReactDOMServer.renderToString(
+      React.createElement(Image, {
+        alt: "",
+        preload: true,
+        crossOrigin: "use-credentials",
+        referrerPolicy: "no-referrer",
+        fetchPriority: "low",
+        ...source,
+      }),
+    );
+    const link = /<link rel="preload"[^>]*>/.exec(html)?.[0];
+    expect(link).toMatch(/crossorigin="use-credentials"/i);
+    expect(link).toMatch(/referrerpolicy="no-referrer"/i);
+    expect(link).toMatch(/fetchpriority="low"/i);
+  });
+
   it("renders fill mode with absolute positioning", () => {
     const html = ReactDOMServer.renderToString(
       React.createElement(Image, {
