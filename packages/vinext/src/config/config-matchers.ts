@@ -578,6 +578,12 @@ export function matchRedirect(
 ): RedirectMatch | null {
   if (redirects.length === 0) return null;
 
+  // Next.js never lets a redirect match `/_next`, so a catch-all one leaves
+  // optimized images and other internal requests alone:
+  // https://github.com/vercel/next.js/blob/canary/packages/next/src/server/lib/router-utils/filesystem.ts
+  const underBasePath = !basePathState.basePath || basePathState.hadBasePath;
+  if (underBasePath && /^\/_next/i.test(pathname)) return null;
+
   // Strip trailing slash for the locale-static fast path (Map.get on the
   // pathname) matches keys derived from slash-free source patterns. The
   // linear fallback receives the original pathname; compiled sources accept
